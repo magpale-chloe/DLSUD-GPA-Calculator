@@ -237,7 +237,7 @@ const rows = $("#rows");
 const byId = id => state.courses.find(c => c.id === Number(id));
 
 const GRADE_OPTIONS =
-    `<option value="">Select…</option>` +
+    `<option value="">Select grade</option>` +
     SCALE.map(s => `<option value="${s.grade.toFixed(2)}">${s.grade.toFixed(2)}  (${s.range}%)</option>`).join("");
 
 function buildRow(c, animate) {
@@ -284,7 +284,7 @@ function renderRows(animate = false) {
 function applyMode() {
     sheet.classList.toggle("percent", state.mode === "percent");
     $("#mode-hint").textContent = state.mode === "grade"
-        ? "Choose a grade for each subject."
+        ? "Choose a grade for each subject"
         : "Type your midterm and final percentages. They're averaged, then converted.";
 }
 
@@ -550,7 +550,6 @@ function calculate() {
             badge.textContent = text;
             badge.className = "eq-badge" + (g ? (g.grade === 0 ? " fail" : " ok") : "");
             badge.title = g && g.pct !== undefined ? `Average ${g.pct.toFixed(2)}%` : "";
-            if (g && !reduceMotion) { void badge.offsetWidth; badge.classList.add("pop"); }
         }
 
         const ptsEl = row.querySelector(".c-pts");
@@ -602,13 +601,14 @@ function renderScore() {
     else {
         const r = Math.round(gpa * 100) / 100;
         const next = [...HONORS].reverse().find(h => r < h.min);
-        hint.textContent = next ? `${(next.min - r).toFixed(2)} away from ${next.label}` : "Highest honor reached 🎓";
+        hint.textContent = next ? `${(next.min - r).toFixed(2)} away from ${next.label}` : "Highest honor range reached";
     }
 }
 
 const raf = new WeakMap();
 function countTo(el, from, to, empty) {
     cancelAnimationFrame(raf.get(el));
+    el.classList.toggle("empty", !!empty);
     if (empty) { el.textContent = "–.––"; return; }
     if (reduceMotion || from === to) { el.textContent = to.toFixed(2); return; }
     const t0 = performance.now(), dur = 700;
@@ -624,7 +624,7 @@ function burst() {
     if (reduceMotion) return;
     const box = $("#burst");
     box.innerHTML = "";
-    const colors = ["#12a150", "#7ee2a1", "#00703c", "#b6f09c"];
+    const colors = ["#00703c", "#2f9a5e", "#7cc79b", "#c9e8d5"];
     for (let i = 0; i < 24; i++) {
         const a = (Math.PI * 2 * i) / 24 + Math.random() * 0.3;
         const d = 80 + Math.random() * 50;
@@ -730,7 +730,7 @@ function applyTheme(t) {
     state.theme = t;
     if (t === "dark") document.documentElement.dataset.theme = "dark";
     else delete document.documentElement.dataset.theme;
-    document.querySelector('meta[name="theme-color"]').content = t === "dark" ? "#0c1310" : "#00703c";
+    document.querySelector('meta[name="theme-color"]').content = t === "dark" ? "#141413" : "#f7f6f2";
 }
 
 $("#theme-toggle").addEventListener("click", () => {

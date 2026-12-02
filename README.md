@@ -16,8 +16,9 @@
 - **Two ways to enter grades:** pick the final grade (4.00–0.00) directly, or enter midterm and final percentages and the app converts them using DLSU-D's grading scale.
 - **Live GPA:** the unit-weighted GPA updates as you type, with each subject's grade equivalent and grade points.
 - **Latin honors tracking:** shows whether your GPA is in the Cum Laude, Magna Cum Laude or Summa Cum Laude range, and how far you are from the next level.
-- **CGPA planner:** enter your current CGPA and units earned to see your projected CGPA, then set a target to find the average you need across your remaining units.
-- **Preloaded curricula:** BSIT subjects (Web Development and Networking tracks), organized by year and semester.
+- **CGPA planner:** enter your record as a total (current CGPA and units earned) or **term by term** (each past term's GPA and units), see your projected CGPA after this term, then set a target to find the average you need across your remaining units.
+- **Load a program into the planner:** in term-by-term mode, pick a program to fill in every term and its units, so you only type each term's GPA.
+- **Preloaded curricula:** BSIT · Web Development subjects, organized by year and semester.
 - **Paste import:** paste a subject list (for example, copied from the student portal) and it is read into subjects and units automatically.
 - **Saved subject sets:** save your own subject lists and load them again later.
 - **Saves automatically:** your data is kept in the browser with `localStorage`, so it is still there after a refresh.
@@ -64,6 +65,8 @@ Curricula live in the `PROGRAMS` array at the top of [`script.js`](script.js). T
   ],
 }
 ```
+
+A new program shows up in **Load subjects** and in the planner's **Load program** menu. The planner adds up each term's subject units for you.
 
 ## Disclaimer
 

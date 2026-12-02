@@ -198,7 +198,7 @@ let state = {
     theme: "light",
     mode: "grade",
     courses: [newCourse()],
-    plan: { cgpa: "", units: "", target: "", remaining: "" },
+    plan: { cgpa: "", units: "", target: "", remaining: "", record: "total", terms: [] },
     saved: [], // [{ name, subjects: [[name, units], ...] }]
 };
 
@@ -209,6 +209,11 @@ function load() {
         state.theme = s.theme === "dark" ? "dark" : "light";
         state.mode = s.mode === "percent" ? "percent" : "grade";
         state.plan = { ...state.plan, ...s.plan };
+        state.plan.record = state.plan.record === "terms" ? "terms" : "total";
+        state.plan.terms = Array.isArray(state.plan.terms)
+            ? state.plan.terms.filter(t => t && typeof t === "object")
+                .map(t => ({ label: String(t.label ?? ""), fullLabel: String(t.fullLabel ?? ""), gpa: String(t.gpa ?? ""), units: String(t.units ?? "") }))
+            : [];
         if (Array.isArray(s.saved)) {
             state.saved = s.saved.filter(l => l && typeof l.name === "string" && Array.isArray(l.subjects));
         }
@@ -511,8 +516,9 @@ $("#reset-all").addEventListener("click", async () => {
         danger: true,
     }))) return;
     state.courses = [newCourse()];
-    state.plan = { cgpa: "", units: "", target: "", remaining: "" };
+    state.plan = { cgpa: "", units: "", target: "", remaining: "", record: state.plan.record, terms: [] };
     Object.values(planInputs).forEach(i => (i.value = ""));
+    renderTerms();
     renderRows(true);
     toast("Everything cleared");
 });
@@ -657,28 +663,195 @@ document.querySelectorAll(".goal-chips button").forEach(b =>
         save();
     }));
 
-function renderPlan() {
-    const p = state.plan;
-    const cgpa = num(p.cgpa), earned = num(p.units), target = num(p.target), rem = num(p.remaining);
-    const bad = (v, max) => v !== null && (Number.isNaN(v) || v < 0 || (max !== undefined && v > max));
+/* Past terms, entered one by one */
 
+const termsEl = $("#terms");
+const blankTerm = (label = "", units = "") => ({ label, gpa: "", units: String(units) });
+
+function renderTerms() {
+    if (!state.plan.terms.length) state.plan.terms = [blankTerm(), blankTerm()];
+    termsEl.innerHTML = state.plan.terms.map((t, i) => `
+        <div class="term" data-i="${i}">
+            <span class="term-no" title="${esc(t.fullLabel || t.label || `Term ${i + 1}`)}">${esc(t.label || String(i + 1))}</span>
+            <input class="t-gpa" type="number" min="0" max="4" step="0.01" placeholder="3.40" aria-label="${esc(t.label || `Term ${i + 1}`)} GPA">
+            <input class="t-units" type="number" min="0" step="0.5" placeholder="21" aria-label="${esc(t.label || `Term ${i + 1}`)} units">
+            <button type="button" class="remove" aria-label="Remove ${esc(t.label || `term ${i + 1}`)}" title="Remove term">
+                <svg viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            </button>
+        </div>`).join("");
+    termsEl.querySelectorAll(".term").forEach((row, i) => {
+        row.querySelector(".t-gpa").value = state.plan.terms[i].gpa;
+        row.querySelector(".t-units").value = state.plan.terms[i].units;
+    });
+}
+
+termsEl.addEventListener("input", e => {
+    const row = e.target.closest(".term");
+    if (!row) return;
+    const t = state.plan.terms[Number(row.dataset.i)];
+    t[e.target.classList.contains("t-gpa") ? "gpa" : "units"] = e.target.value;
+    renderPlan();
+    save();
+});
+
+termsEl.addEventListener("click", e => {
+    const btn = e.target.closest(".remove");
+    if (!btn) return;
+    const i = Number(btn.closest(".term").dataset.i);
+    state.plan.terms.splice(i, 1);
+    renderTerms();
+    const inputs = termsEl.querySelectorAll(".t-gpa");
+    inputs[Math.min(i, inputs.length - 1)]?.focus();
+    renderPlan();
+    save();
+});
+
+$("#add-term").addEventListener("click", () => {
+    state.plan.terms.push(blankTerm());
+    renderTerms();
+    [...termsEl.querySelectorAll(".t-gpa")].pop().focus();
+    save();
+});
+
+/* "Load program" menu */
+
+const programBtn = $("#term-program");
+const programMenu = $("#program-menu");
+const termUnits = t => t.subjects.reduce((a, x) => a + x[2], 0);
+
+programMenu.innerHTML = `<div class="menu-label">Fill terms and units from</div>` +
+    PROGRAMS.map((pr, i) => `
+        <button type="button" class="menu-item" role="menuitem" data-program="${i}">
+            <b>${esc(pr.name)}</b>
+            <small>${pr.terms.length} terms · ${fmtUnits(pr.terms.reduce((a, t) => a + termUnits(t), 0))} units</small>
+        </button>`).join("");
+
+const menuItems = () => [...programMenu.querySelectorAll(".menu-item")];
+
+function openProgramMenu(focusFirst) {
+    programMenu.hidden = false;
+    programBtn.setAttribute("aria-expanded", "true");
+    if (focusFirst) menuItems()[0]?.focus();
+}
+
+function closeProgramMenu(returnFocus) {
+    if (programMenu.hidden) return;
+    programMenu.hidden = true;
+    programBtn.setAttribute("aria-expanded", "false");
+    if (returnFocus) programBtn.focus();
+}
+
+programBtn.addEventListener("click", () =>
+    programMenu.hidden ? openProgramMenu(false) : closeProgramMenu(false));
+
+programBtn.addEventListener("keydown", e => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        openProgramMenu(true);
+    }
+});
+
+programMenu.addEventListener("keydown", e => {
+    const items = menuItems();
+    const i = items.indexOf(document.activeElement);
+    if (e.key === "ArrowDown") { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+    else if (e.key === "Home") { e.preventDefault(); items[0].focus(); }
+    else if (e.key === "End") { e.preventDefault(); items[items.length - 1].focus(); }
+    else if (e.key === "Escape") { e.preventDefault(); closeProgramMenu(true); }
+    else if (e.key === "Tab") closeProgramMenu(false);
+});
+
+document.addEventListener("pointerdown", e => {
+    if (!e.target.closest(".menu-wrap")) closeProgramMenu(false);
+});
+
+programMenu.addEventListener("click", e => {
+    const item = e.target.closest(".menu-item");
+    if (!item) return;
+    closeProgramMenu(true);
+    loadProgram(PROGRAMS[Number(item.dataset.program)]);
+});
+
+async function loadProgram(pr) {
+    if (!pr) return;
+    const hasData = state.plan.terms.some(t => t.gpa !== "");
+    if (hasData && !(await confirmModal({
+        title: "Replace your terms?",
+        text: `Your term list will be replaced with the ${pr.terms.length} terms of ${pr.name}. GPAs you typed will be cleared.`,
+        confirm: "Replace",
+    }))) return;
+    state.plan.terms = pr.terms.map(t => ({ ...blankTerm(t.short, termUnits(t)), fullLabel: t.label }));
+    renderTerms();
+    renderPlan();
+    save();
+    termsEl.querySelector(".t-gpa")?.focus();
+    toast(`Loaded ${pr.terms.length} terms. Type each term's GPA and remove the ones you haven't taken.`);
+}
+
+function applyRecord() {
+    const byTerm = state.plan.record === "terms";
+    $(`#rec-${state.plan.record}`).checked = true;
+    $("#record-total").hidden = byTerm;
+    $("#record-terms").hidden = !byTerm;
+}
+
+document.querySelectorAll('input[name="record"]').forEach(r =>
+    r.addEventListener("change", () => {
+        state.plan.record = r.value;
+        applyRecord();
+        renderPlan();
+        save();
+    }));
+
+/** Prior record { ok, pts, units } from whichever input style is active. */
+function priorRecord(bad) {
+    if (state.plan.record === "terms") {
+        let pts = 0, units = 0, used = 0, partial = false;
+        termsEl.querySelectorAll(".term").forEach(row => {
+            const t = state.plan.terms[Number(row.dataset.i)];
+            const g = num(t.gpa), u = num(t.units);
+            const incomplete = (g === null) !== (u === null);
+            row.querySelector(".t-gpa").classList.toggle("invalid", bad(g, 4));
+            row.querySelector(".t-units").classList.toggle("invalid", bad(u));
+            if (g === null && u === null) return;
+            if (incomplete || bad(g, 4) || bad(u)) { partial = true; return; }
+            pts += g * u;
+            units += u;
+            used++;
+        });
+        $("#terms-sum").innerHTML = units > 0
+            ? `CGPA so far <b>${(pts / units).toFixed(2)}</b> · <b>${fmtUnits(units)}</b> units · ${used} term${used === 1 ? "" : "s"}`
+              + (partial ? " · some rows are incomplete" : "")
+            : "Enter each past term's GPA and units";
+        return { ok: units > 0, pts, units };
+    }
+    const p = state.plan;
+    const cgpa = num(p.cgpa), earned = num(p.units);
     planInputs.cgpa.classList.toggle("invalid", bad(cgpa, 4));
     planInputs.units.classList.toggle("invalid", bad(earned));
+    const ok = cgpa !== null && earned !== null && !bad(cgpa, 4) && !bad(earned);
+    return { ok, pts: ok ? cgpa * earned : 0, units: ok ? earned : 0 };
+}
+
+function renderPlan() {
+    const p = state.plan;
+    const target = num(p.target), rem = num(p.remaining);
+    const bad = (v, max) => v !== null && (Number.isNaN(v) || v < 0 || (max !== undefined && v > max));
+
     planInputs.target.classList.toggle("invalid", bad(target, 4));
     planInputs.remaining.classList.toggle("invalid", bad(rem));
     document.querySelectorAll(".goal-chips button").forEach(b =>
         b.classList.toggle("active", target !== null && Number(b.dataset.target) === target));
 
-    const priorOk = cgpa !== null && earned !== null && !bad(cgpa, 4) && !bad(earned);
-    const priorPts = priorOk ? cgpa * earned : 0;
-    const priorU = priorOk ? earned : 0;
+    const { ok: priorOk, pts: priorPts, units: priorU } = priorRecord(bad);
     const totalU = priorU + term.units;
     const totalPts = priorPts + term.points;
 
     const proj = $("#plan-projected"), projNote = $("#plan-projected-note");
     if (!priorOk) {
         proj.textContent = "—";
-        projNote.textContent = "Fill in both fields above";
+        projNote.textContent = p.record === "terms" ? "Add at least one past term" : "Fill in both fields above";
     } else if (totalU === 0) {
         proj.textContent = "—";
         projNote.textContent = "Add subjects with grades first";
@@ -833,4 +1006,6 @@ load();
 applyTheme(state.theme);
 $(`#mode-${state.mode}`).checked = true;
 Object.entries(planInputs).forEach(([k, i]) => (i.value = state.plan[k] ?? ""));
+renderTerms();
+applyRecord();
 renderRows(false);

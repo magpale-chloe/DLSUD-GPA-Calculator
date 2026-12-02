@@ -152,15 +152,48 @@
 
                 <div class="plan-grid">
                     <div class="plan-col">
-                        <h3 class="col-title">Your record so far</h3>
-                        <label class="field">
-                            <span>Current CGPA</span>
-                            <input type="number" id="plan-cgpa" min="0" max="4" step="0.01" placeholder="e.g. 3.40">
-                        </label>
-                        <label class="field">
-                            <span>Units earned before this term</span>
-                            <input type="number" id="plan-units" min="0" step="0.5" placeholder="e.g. 96">
-                        </label>
+                        <div class="col-head">
+                            <h3 class="col-title">Your record so far</h3>
+                            <div class="switch switch-sm" role="radiogroup" aria-label="How to enter your record">
+                                <input type="radio" name="record" id="rec-total" value="total">
+                                <label for="rec-total">Total</label>
+                                <input type="radio" name="record" id="rec-terms" value="terms">
+                                <label for="rec-terms">By term</label>
+                                <span class="switch-thumb" aria-hidden="true"></span>
+                            </div>
+                        </div>
+                        <div class="record-pane" id="record-total">
+                            <label class="field">
+                                <span>Current CGPA</span>
+                                <input type="number" id="plan-cgpa" min="0" max="4" step="0.01" placeholder="e.g. 3.40">
+                            </label>
+                            <label class="field">
+                                <span>Units earned before this term</span>
+                                <input type="number" id="plan-units" min="0" step="0.5" placeholder="e.g. 96">
+                            </label>
+                        </div>
+                        <div class="record-pane" id="record-terms" hidden>
+                            <div class="terms-head" aria-hidden="true">
+                                <span>Term</span><span>GPA</span><span>Units</span><span></span>
+                            </div>
+                            <div class="terms" id="terms"></div>
+                            <div class="terms-foot">
+                                <div class="terms-actions">
+                                    <button type="button" class="btn btn-line" id="add-term">
+                                        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+                                        Add term
+                                    </button>
+                                    <div class="menu-wrap">
+                                        <button type="button" class="btn btn-line menu-btn" id="term-program" aria-haspopup="menu" aria-expanded="false" aria-controls="program-menu">
+                                            Load program
+                                            <svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+                                        </button>
+                                        <div class="menu" id="program-menu" role="menu" aria-label="Programs" hidden></div>
+                                    </div>
+                                </div>
+                                <span class="terms-sum" id="terms-sum">Enter each past term's GPA and units</span>
+                            </div>
+                        </div>
                         <div class="readout">
                             <span class="readout-label">CGPA after this term</span>
                             <span class="readout-value" id="plan-projected">—</span>

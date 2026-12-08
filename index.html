@@ -14,8 +14,9 @@
     <link rel="stylesheet" href="styles.css">
     <script>
         try {
-            const t = JSON.parse(localStorage.getItem("dlsud-gpa-calculator:v3") || "{}").theme;
-            if (t === "dark") document.documentElement.dataset.theme = "dark";
+            const s = JSON.parse(localStorage.getItem("dlsud-gpa-calculator:v3") || "{}");
+            if (s.theme === "dark") document.documentElement.dataset.theme = "dark";
+            if (s.calc === "overall") document.documentElement.dataset.calc = "overall";
         } catch (_) {}
     </script>
     <script src="script.js" defer></script>
@@ -28,8 +29,8 @@
                 <span class="brand-name">DLSUD-GPA-Calculator</span>
             </a>
             <nav class="topnav" aria-label="Sections">
-                <a href="#subjects">Subjects</a>
-                <a href="#planner">Planner</a>
+                <a href="#subjects" class="only-term">Subjects</a>
+                <a href="#planner" class="only-overall">Semesters</a>
                 <a href="#scale">Grading scale</a>
             </nav>
             <button type="button" class="top-icon" data-open-contact aria-label="Contact the developer" title="Contact">
@@ -44,15 +45,23 @@
 
     <section class="band">
         <div class="band-inner">
-            <h1>Your term GPA on the DLSU-D 4.00 scale</h1>
-            <p>Enter your subjects and grades to see your GPA, where you stand for Latin honors and what you need for your goal CGPA</p>
+            <h1>Your <span class="only-term">term</span><span class="only-overall">overall</span> GPA on the DLSU-D 4.00 scale</h1>
+            <p class="only-term">Enter your subjects and grades to see your GPA, and whether you make the Dean's List</p>
+            <p class="only-overall">Enter the GPA and units of each semester you've taken to get your overall GPA, your Latin honors standing and what you need for your goal</p>
         </div>
     </section>
 
     <main class="layout">
         <!-- Summary -->
         <aside class="scorecard" aria-live="polite">
-            <h2 class="card-title">Your result</h2>
+            <h2 class="card-title" id="calc-label">Show my</h2>
+            <div class="switch calc-switch" role="radiogroup" aria-labelledby="calc-label">
+                <input type="radio" name="calc" id="calc-term" value="term">
+                <label for="calc-term">GPA per sem</label>
+                <input type="radio" name="calc" id="calc-overall" value="overall">
+                <label for="calc-overall">Overall GPA</label>
+                <span class="switch-thumb" aria-hidden="true"></span>
+            </div>
             <div class="gauge">
                 <svg viewBox="0 0 140 140" aria-hidden="true">
                     <circle class="ring-bg" cx="70" cy="70" r="58"/>
@@ -60,24 +69,20 @@
                 </svg>
                 <div class="gauge-center">
                     <span class="gauge-value" id="gpa-value">–.––</span>
-                    <span class="gauge-label">Term GPA</span>
+                    <span class="gauge-label"><span class="only-term">Term GPA</span><span class="only-overall">Overall GPA</span></span>
                 </div>
                 <div class="burst" id="burst" aria-hidden="true"></div>
             </div>
             <p class="gauge-exact" id="gpa-exact">Pick grades to begin</p>
 
-            <h3 class="card-sub">Latin honors</h3>
-            <ol class="ladder">
-                <li data-min="3.76"><span class="rung"></span><b>Summa Cum Laude</b><em>3.76+</em></li>
-                <li data-min="3.51"><span class="rung"></span><b>Magna Cum Laude</b><em>3.51+</em></li>
-                <li data-min="3.26"><span class="rung"></span><b>Cum Laude</b><em>3.26+</em></li>
-            </ol>
+            <h3 class="card-sub"><span class="only-term">Dean's List</span><span class="only-overall">Latin honors</span></h3>
+            <ol class="ladder" id="ladder"></ol>
             <p class="next-hint" id="next-hint"></p>
         </aside>
 
         <div class="content">
             <!-- Step 1: Subjects -->
-            <section class="block" id="subjects">
+            <section class="block only-term" id="subjects">
                 <div class="block-head">
                     <div class="head-text">
                         <span class="step">1</span>
@@ -138,41 +143,26 @@
                 </div>
             </section>
 
-            <!-- Step 2: Planner -->
-            <section class="block" id="planner">
+            <!-- Overall mode: semesters and goal -->
+            <section class="block only-overall" id="planner">
                 <div class="block-head">
                     <div class="head-text">
-                        <span class="step">2</span>
+                        <span class="step">1</span>
                         <div>
-                            <h2>Plan your CGPA <span class="optional">optional</span></h2>
-                            <p class="muted">Combine this term with your past record and see what you need for a goal</p>
+                            <h2>Your semesters</h2>
+                            <p class="muted">Type each semester's GPA and units. Your overall GPA is weighted by units.</p>
                         </div>
                     </div>
                 </div>
 
                 <div class="plan-grid">
                     <div class="plan-col">
-                        <div class="col-head">
-                            <h3 class="col-title">Your record so far</h3>
-                            <div class="switch switch-sm" role="radiogroup" aria-label="How to enter your record">
-                                <input type="radio" name="record" id="rec-total" value="total">
-                                <label for="rec-total">Total</label>
-                                <input type="radio" name="record" id="rec-terms" value="terms">
-                                <label for="rec-terms">By term</label>
-                                <span class="switch-thumb" aria-hidden="true"></span>
+                        <div class="col-intro">
+                            <div>
+                                <h3 class="col-title">GPA per semester</h3>
                             </div>
                         </div>
-                        <div class="record-pane" id="record-total">
-                            <label class="field">
-                                <span>Current CGPA</span>
-                                <input type="number" id="plan-cgpa" min="0" max="4" step="0.01" placeholder="e.g. 3.40">
-                            </label>
-                            <label class="field">
-                                <span>Units earned before this term</span>
-                                <input type="number" id="plan-units" min="0" step="0.5" placeholder="e.g. 96">
-                            </label>
-                        </div>
-                        <div class="record-pane" id="record-terms" hidden>
+                        <div class="record-pane" id="record-terms">
                             <div class="terms-head" aria-hidden="true">
                                 <span>Term</span><span>GPA</span><span>Units</span><span></span>
                             </div>
@@ -194,34 +184,33 @@
                                 <span class="terms-sum" id="terms-sum">Enter each past term's GPA and units</span>
                             </div>
                         </div>
-                        <div class="readout">
-                            <span class="readout-label">CGPA after this term</span>
-                            <span class="readout-value" id="plan-projected">—</span>
-                            <span class="readout-note" id="plan-projected-note">Fill in both fields above</span>
-                        </div>
                     </div>
 
                     <div class="plan-col">
-                        <h3 class="col-title">Your goal</h3>
-                        <div class="field">
-                            <span>Goal CGPA</span>
-                            <div class="goal-row">
-                                <input type="number" id="plan-target" min="0" max="4" step="0.01" placeholder="e.g. 3.51" aria-label="Goal CGPA">
-                                <div class="goal-chips" role="group" aria-label="Quick goals">
-                                    <button type="button" data-target="3.26">Cum</button>
-                                    <button type="button" data-target="3.51">Magna</button>
-                                    <button type="button" data-target="3.76">Summa</button>
-                                </div>
+                        <div class="col-intro">
+                            <div>
+                                <h3 class="col-title">Your goal</h3>
+                                <p class="col-sub">The CGPA you want to finish with</p>
                             </div>
                         </div>
+                        <div class="field">
+                            <span id="goal-label">Goal CGPA</span>
+                            <div class="goal-chips" role="group" aria-label="Pick a Latin honor">
+                                <button type="button" data-target="3.26"><b>Cum Laude</b><small>3.26</small></button>
+                                <button type="button" data-target="3.51"><b>Magna</b><small>3.51</small></button>
+                                <button type="button" data-target="3.76"><b>Summa</b><small>3.76</small></button>
+                            </div>
+                            <input type="number" id="plan-target" min="0" max="4" step="0.01" placeholder="Or type any CGPA, e.g. 3.00" aria-labelledby="goal-label">
+                        </div>
                         <label class="field">
-                            <span>Units left after this term</span>
+                            <span>Units left until graduation</span>
                             <input type="number" id="plan-remaining" min="0" step="0.5" placeholder="e.g. 40">
+                            <small class="field-hint">Units you still have to take</small>
                         </label>
                         <div class="readout" id="need-box">
-                            <span class="readout-label">GPA you need from now on</span>
+                            <span class="readout-label">Average you need from now on</span>
                             <span class="readout-value" id="plan-needed">—</span>
-                            <span class="readout-note" id="plan-needed-note">Fill in both fields above</span>
+                            <span class="readout-note" id="plan-needed-note">Pick a goal and enter your units left</span>
                         </div>
                     </div>
                 </div>
@@ -241,7 +230,7 @@
                     </div>
                 </div>
                 <div class="scale-tables" id="scale-tables"></div>
-                <p class="fineprint">Latin honors also require the minimum grade-per-subject and unit-load rules in the DLSU-D Student Handbook. This calculator checks GPA only.</p>
+                <p class="fineprint">The Dean's List and Latin honors also require the minimum grade-per-subject and unit-load rules in the DLSU-D Student Handbook. This calculator checks GPA only.</p>
             </section>
         </div>
     </main>

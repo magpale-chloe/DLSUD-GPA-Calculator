@@ -20,6 +20,12 @@ const HONORS = [
     { min: 3.26, label: "Cum Laude" },
 ];
 
+// Dean's List, based on one semester's GPA.
+const DEANS_LIST = [
+    { min: 3.50, label: "1st Honors", full: "Dean's List 1st Honors" },
+    { min: 3.00, label: "2nd Honors", full: "Dean's List 2nd Honors" },
+];
+
 // Built-in curricula (subjects and units only, no grades).
 // To add a program, add another entry:
 // { name, terms: [{ short, label, subjects: [[code, title, units], ...] }] }
@@ -162,11 +168,6 @@ const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").match
 
 const getEquivalent = pct => SCALE.find(s => pct >= s.min);
 
-function getHonors(gpa) {
-    const r = Math.round(gpa * 100) / 100;
-    return HONORS.find(h => r >= h.min) || null;
-}
-
 function num(v) {
     if (v === "" || v == null) return null;
     const n = Number(v);
@@ -196,9 +197,10 @@ const newCourse = (name = "", units = 3) => ({ id: ++uid, name, units: String(un
 
 let state = {
     theme: "light",
+    calc: "term", // "term" = one semester from subjects, "overall" = all semesters
     mode: "grade",
     courses: [newCourse()],
-    plan: { cgpa: "", units: "", target: "", remaining: "", record: "total", terms: [] },
+    plan: { target: "", remaining: "", terms: [] },
     saved: [], // [{ name, subjects: [[name, units], ...] }]
 };
 
@@ -207,9 +209,10 @@ function load() {
         const s = JSON.parse(localStorage.getItem(STORAGE_KEY));
         if (!s || !Array.isArray(s.courses)) return;
         state.theme = s.theme === "dark" ? "dark" : "light";
+        state.calc = s.calc === "overall" ? "overall" : "term";
         state.mode = s.mode === "percent" ? "percent" : "grade";
         state.plan = { ...state.plan, ...s.plan };
-        state.plan.record = state.plan.record === "terms" ? "terms" : "total";
+        delete state.plan.cgpa; delete state.plan.units; delete state.plan.record; // old fields
         state.plan.terms = Array.isArray(state.plan.terms)
             ? state.plan.terms.filter(t => t && typeof t === "object")
                 .map(t => ({ label: String(t.label ?? ""), fullLabel: String(t.fullLabel ?? ""), gpa: String(t.gpa ?? ""), units: String(t.units ?? "") }))
@@ -516,7 +519,7 @@ $("#reset-all").addEventListener("click", async () => {
         danger: true,
     }))) return;
     state.courses = [newCourse()];
-    state.plan = { cgpa: "", units: "", target: "", remaining: "", record: state.plan.record, terms: [] };
+    state.plan = { target: "", remaining: "", terms: [] };
     Object.values(planInputs).forEach(i => (i.value = ""));
     renderTerms();
     renderRows(true);
@@ -575,13 +578,23 @@ function calculate() {
     $("#graded-count").textContent = `${graded} of ${live.length} graded`;
 
     term = { gpa: units > 0 ? points / units : null, units, points };
-    renderScore();
-    renderPlan();
+    renderPlan(); // also updates the score card
     save();
 }
 
-function renderScore() {
-    const { gpa } = term;
+const isOverall = () => state.calc === "overall";
+
+/** Fill the honors ladder, only when the set of levels changes. */
+function renderLadder(levels) {
+    const ol = $("#ladder");
+    if (ol.dataset.set === (levels === HONORS ? "latin" : "deans")) return;
+    ol.dataset.set = levels === HONORS ? "latin" : "deans";
+    ol.innerHTML = levels.map(h =>
+        `<li><span class="rung"></span><b>${h.label}</b><em>${h.min.toFixed(2)}+</em></li>`).join("");
+}
+
+/** Score card: the term GPA, or the overall GPA of all semesters entered. */
+function renderScore(gpa, units, termCount) {
     const value = gpa ?? 0;
 
     $("#ring").style.strokeDashoffset = RING_C * (1 - value / 4);
@@ -589,12 +602,17 @@ function renderScore() {
     shown = value;
 
     $("#gpa-exact").textContent = gpa === null
-        ? "Pick grades to begin"
-        : `Exact: ${gpa.toFixed(4)} · ${fmtUnits(term.units)} units`;
+        ? (isOverall() ? "Enter your semesters to begin" : "Pick grades to begin")
+        : `Exact: ${gpa.toFixed(4)} · ${fmtUnits(units)} units`
+          + (isOverall() ? ` · ${termCount} sem${termCount === 1 ? "" : "s"}` : "");
 
-    const honor = gpa === null ? null : getHonors(gpa);
-    const tier = honor ? HONORS.indexOf(honor) : HONORS.length; // 0 = Summa
-    document.querySelectorAll(".ladder li").forEach((li, i) => {
+    // Per sem: Dean's List. Overall: Latin honors.
+    const levels = isOverall() ? HONORS : DEANS_LIST;
+    renderLadder(levels);
+    const r = gpa === null ? null : Math.round(gpa * 100) / 100;
+    const honor = r === null ? null : levels.find(h => r >= h.min) || null;
+    const tier = honor ? levels.indexOf(honor) : levels.length; // 0 = highest
+    $("#ladder").querySelectorAll("li").forEach((li, i) => {
         li.classList.toggle("reached", gpa !== null && i >= tier);
         li.classList.toggle("current", gpa !== null && i === tier);
     });
@@ -605,9 +623,8 @@ function renderScore() {
     const hint = $("#next-hint");
     if (gpa === null) hint.textContent = "";
     else {
-        const r = Math.round(gpa * 100) / 100;
-        const next = [...HONORS].reverse().find(h => r < h.min);
-        hint.textContent = next ? `${(next.min - r).toFixed(2)} away from ${next.label}` : "Highest honor range reached";
+        const next = [...levels].reverse().find(h => r < h.min);
+        hint.textContent = next ? `${(next.min - r).toFixed(2)} away from ${next.full || next.label}` : "Highest honor reached";
     }
 }
 
@@ -647,8 +664,6 @@ function burst() {
 /* ---------------- Planner ---------------- */
 
 const planInputs = {
-    cgpa: $("#plan-cgpa"),
-    units: $("#plan-units"),
     target: $("#plan-target"),
     remaining: $("#plan-remaining"),
 };
@@ -789,49 +804,26 @@ async function loadProgram(pr) {
     toast(`Loaded ${pr.terms.length} terms. Type each term's GPA and remove the ones you haven't taken.`);
 }
 
-function applyRecord() {
-    const byTerm = state.plan.record === "terms";
-    $(`#rec-${state.plan.record}`).checked = true;
-    $("#record-total").hidden = byTerm;
-    $("#record-terms").hidden = !byTerm;
-}
-
-document.querySelectorAll('input[name="record"]').forEach(r =>
-    r.addEventListener("change", () => {
-        state.plan.record = r.value;
-        applyRecord();
-        renderPlan();
-        save();
-    }));
-
-/** Prior record { ok, pts, units } from whichever input style is active. */
+/** Semesters list totals: { ok, pts, units, used }. */
 function priorRecord(bad) {
-    if (state.plan.record === "terms") {
-        let pts = 0, units = 0, used = 0, partial = false;
-        termsEl.querySelectorAll(".term").forEach(row => {
-            const t = state.plan.terms[Number(row.dataset.i)];
-            const g = num(t.gpa), u = num(t.units);
-            const incomplete = (g === null) !== (u === null);
-            row.querySelector(".t-gpa").classList.toggle("invalid", bad(g, 4));
-            row.querySelector(".t-units").classList.toggle("invalid", bad(u));
-            if (g === null && u === null) return;
-            if (incomplete || bad(g, 4) || bad(u)) { partial = true; return; }
-            pts += g * u;
-            units += u;
-            used++;
-        });
-        $("#terms-sum").innerHTML = units > 0
-            ? `CGPA so far <b>${(pts / units).toFixed(2)}</b> · <b>${fmtUnits(units)}</b> units · ${used} term${used === 1 ? "" : "s"}`
-              + (partial ? " · some rows are incomplete" : "")
-            : "Enter each past term's GPA and units";
-        return { ok: units > 0, pts, units };
-    }
-    const p = state.plan;
-    const cgpa = num(p.cgpa), earned = num(p.units);
-    planInputs.cgpa.classList.toggle("invalid", bad(cgpa, 4));
-    planInputs.units.classList.toggle("invalid", bad(earned));
-    const ok = cgpa !== null && earned !== null && !bad(cgpa, 4) && !bad(earned);
-    return { ok, pts: ok ? cgpa * earned : 0, units: ok ? earned : 0 };
+    let pts = 0, units = 0, used = 0, partial = false;
+    termsEl.querySelectorAll(".term").forEach(row => {
+        const t = state.plan.terms[Number(row.dataset.i)];
+        const g = num(t.gpa), u = num(t.units);
+        const incomplete = (g === null) !== (u === null);
+        row.querySelector(".t-gpa").classList.toggle("invalid", bad(g, 4));
+        row.querySelector(".t-units").classList.toggle("invalid", bad(u));
+        if (g === null && u === null) return;
+        if (incomplete || bad(g, 4) || bad(u)) { partial = true; return; }
+        pts += g * u;
+        units += u;
+        used++;
+    });
+    $("#terms-sum").innerHTML = units > 0
+        ? `Overall GPA <b>${(pts / units).toFixed(2)}</b> · <b>${fmtUnits(units)}</b> units · ${used} term${used === 1 ? "" : "s"}`
+          + (partial ? " · some rows are incomplete" : "")
+        : "Enter each semester's GPA and units";
+    return { ok: units > 0, pts, units, used };
 }
 
 function renderPlan() {
@@ -844,44 +836,55 @@ function renderPlan() {
     document.querySelectorAll(".goal-chips button").forEach(b =>
         b.classList.toggle("active", target !== null && Number(b.dataset.target) === target));
 
-    const { ok: priorOk, pts: priorPts, units: priorU } = priorRecord(bad);
-    const totalU = priorU + term.units;
-    const totalPts = priorPts + term.points;
+    const { ok: priorOk, pts: totalPts, units: totalU, used } = priorRecord(bad);
 
-    const proj = $("#plan-projected"), projNote = $("#plan-projected-note");
-    if (!priorOk) {
-        proj.textContent = "—";
-        projNote.textContent = p.record === "terms" ? "Add at least one past term" : "Fill in both fields above";
-    } else if (totalU === 0) {
-        proj.textContent = "—";
-        projNote.textContent = "Add subjects with grades first";
-    } else {
-        const v = totalPts / totalU;
-        proj.textContent = v.toFixed(2);
-        const h = getHonors(v);
-        projNote.textContent = `${h ? h.label : "Below honors range"} · ${fmtUnits(totalU)} units total`;
-    }
+    if (isOverall()) renderScore(priorOk ? totalPts / totalU : null, totalU, used);
+    else renderScore(term.gpa, term.units);
 
     const box = $("#need-box"), need = $("#plan-needed"), note = $("#plan-needed-note");
-    box.classList.remove("bad");
-    if (target === null || rem === null || bad(target, 4) || bad(rem) || rem === 0) {
+    box.classList.remove("bad", "good");
+    if (target === null || bad(target, 4)) {
         need.textContent = "—";
-        note.textContent = "Fill in both fields above";
+        note.textContent = "Pick a goal above";
+        return;
+    }
+    if (rem === null || bad(rem) || rem === 0) {
+        need.textContent = "—";
+        note.textContent = "Enter how many units you have left";
         return;
     }
     const required = (target * (totalU + rem) - totalPts) / rem;
     if (required > 4) {
         box.classList.add("bad");
         need.textContent = required.toFixed(2);
-        note.textContent = "Over 4.00, so this goal can't be reached";
+        note.textContent = "That's above 4.00, so this goal can't be reached anymore";
     } else if (required <= 0) {
+        box.classList.add("good");
         need.textContent = "0.00";
-        note.textContent = "You'll stay above this goal regardless";
+        note.textContent = "You'll reach this goal no matter what grades you get";
     } else {
+        // Lowest grade on the scale that still meets the requirement.
+        const grade = [...SCALE].reverse().find(s => s.grade >= required - 1e-9);
         need.textContent = required.toFixed(2);
-        note.textContent = `Average needed over your next ${fmtUnits(rem)} units`;
+        note.textContent = `Across your next ${fmtUnits(rem)} units. About a ${grade.grade.toFixed(2)} in every subject.`;
     }
 }
+
+/* ---------------- What to calculate ---------------- */
+
+function applyCalc() {
+    document.documentElement.dataset.calc = state.calc;
+    $(`#calc-${state.calc}`).checked = true;
+}
+
+document.querySelectorAll('input[name="calc"]').forEach(r =>
+    r.addEventListener("change", () => {
+        state.calc = r.value;
+        lastTier = -1; // no confetti just for switching views
+        applyCalc();
+        renderPlan();
+        save();
+    }));
 
 /* ---------------- Scale tables ---------------- */
 
@@ -1007,5 +1010,5 @@ applyTheme(state.theme);
 $(`#mode-${state.mode}`).checked = true;
 Object.entries(planInputs).forEach(([k, i]) => (i.value = state.plan[k] ?? ""));
 renderTerms();
-applyRecord();
+applyCalc();
 renderRows(false);

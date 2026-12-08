@@ -202,6 +202,15 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
 
+/* GPA per sem / Overall GPA switch in the result card */
+.calc-switch { display: grid; width: 100%; margin-bottom: 20px; }
+.calc-switch label { padding: 8px 8px; }
+#calc-overall:checked ~ .switch-thumb { transform: translateX(100%); }
+
+/* Parts of the page that belong to only one calculation */
+:root:not([data-calc="overall"]) .only-overall,
+:root[data-calc="overall"] .only-term { display: none !important; }
+
 /* ================= Layout ================= */
 .layout {
     max-width: 1160px;
@@ -677,16 +686,17 @@ button, input, select, textarea { font: inherit; color: inherit; }
     font-weight: 500;
 }
 
-.col-head {
+.col-intro {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 10px;
 }
 
+.col-sub { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+
+.field-hint { font-size: 12px; color: var(--muted); }
+
 .switch-sm label { padding: 2px 10px; font-size: 13px; }
-#rec-terms:checked ~ .switch-thumb { transform: translateX(100%); }
 
 .record-pane { display: flex; flex-direction: column; gap: 16px; }
 .record-pane[hidden] { display: none; }
@@ -818,13 +828,20 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .field input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .field input.invalid { border-color: var(--danger); background: var(--danger-soft); }
 
-.goal-row { display: flex; gap: 8px; }
-.goal-row input { flex: 1; min-width: 0; }
-
-.goal-chips { display: flex; gap: 4px; }
+.goal-chips {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 4px;
+}
 
 .goal-chips button {
-    padding: 0 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    padding: 8px 4px;
     border-radius: var(--r-ctl);
     border: 1px solid var(--line-strong);
     background: var(--panel);
@@ -836,7 +853,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 
 .goal-chips button:hover { background: var(--raised); color: var(--text); }
-.goal-chips button.active { background: var(--raised); border-color: var(--text); color: var(--text); }
+.goal-chips button.active { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
+.goal-chips b { font-weight: 500; white-space: nowrap; }
+.goal-chips small { font-family: var(--mono); font-size: 12px; font-weight: 400; color: var(--muted); }
 
 .readout {
     display: flex;
@@ -852,6 +871,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .readout-note  { font-size: 13px; color: var(--muted); }
 
 .readout.bad .readout-value { color: var(--danger); }
+.readout.good .readout-value { color: var(--accent); }
 
 /* ================= Scale tables ================= */
 .scale-tables {
@@ -1364,9 +1384,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 @media (max-width: 420px) {
     .brand-name { font-size: 15px; }
     .switch { width: 100%; }
-    .goal-row { flex-direction: column; }
-    .goal-row input { flex: none; }
-    .goal-chips button { flex: 1; height: 36px; }
     .terms-actions { grid-template-columns: 1fr; }
     .terms-head, .term { grid-template-columns: 40px 1fr 1fr 32px; }
 }

@@ -985,7 +985,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* Lock the page behind an open modal. The gutter keeps the layout from
    shifting when the scrollbar goes away. */
 html { scrollbar-gutter: stable; }
-html:has(dialog[open]) { overflow: hidden; }
+/* Set on body, not html: body's overflow then still applies to the window,
+   so the scroll position and the sticky top bar stay put. */
+body:has(dialog[open]) { overflow: hidden; }
 .modal, .modal * { overscroll-behavior: contain; }
 
 .modal[open] { animation: modal-in 220ms var(--ease); }
